@@ -1,0 +1,83 @@
+package com.example.apirest.viewmodel
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.apirest.data.network.RetrofitClient
+import com.example.apirest.data.repository.ProductRepository
+import com.example.apirest.model.Product
+import kotlinx.coroutines.launch
+
+sealed interface CatalogState {
+    object Loading : CatalogState
+    data class SuccessL(val products: List<Product>) : CatalogState
+    data class Error(val message: String) : CatalogState
+}
+
+class CatalogViewModel : ViewModel() {
+    var state: CatalogState by mutableStateOf(CatalogState.Loading)
+        private set
+
+    // Guardamos la última función que falló para poder reintentarla
+    private var lastAction: (() -> Unit)? = null
+
+    fun retryLastAction() {
+        lastAction?.invoke() // Ejecuta la función guardada
+    }
+
+    private val repository = ProductRepository(RetrofitClient.apiService)
+
+    // Carrito de compras
+    private val _cartItems = mutableStateListOf<Product>()
+    val cartItems: List<Product> get() = _cartItems
+
+    init {
+        loadProducts()
+    }
+
+    fun loadProducts() {
+        viewModelScope.launch {
+            state = CatalogState.Loading
+            try {
+                val list = repository.fetchAllProducts()
+                state = CatalogState.SuccessL(list)
+                lastAction = null
+            } catch (e: Exception) {
+                state = CatalogState.Error("Error de conexión: ${e.message}")
+                lastAction = { loadProducts() }
+            }
+        }
+    }
+
+    fun addToCart(product: Product) {
+        _cartItems.add(product)
+        snackbarMessage = "Agregado al carrito: ${product.title}"
+    }
+
+    fun removeFromCart(product: Product) {
+        _cartItems.remove(product)
+    }
+
+    var snackbarMessage by mutableStateOf<String?>(null)
+        private set
+
+    fun resetSnackbarMessage() {
+        snackbarMessage = null
+    }
+
+    fun removeProduct(id: Int) {
+        viewModelScope.launch {
+            try {
+                repository.deleteProduct(id)
+                snackbarMessage = "🗑️ Producto eliminado (Simulado)"
+                lastAction = null
+            } catch (e: Exception) {
+                snackbarMessage = "❌ Error al eliminar el producto"
+                lastAction = { removeProduct(id) }
+            }
+        }
+    }
+}
