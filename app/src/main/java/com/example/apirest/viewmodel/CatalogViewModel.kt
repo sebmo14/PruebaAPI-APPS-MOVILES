@@ -62,7 +62,7 @@ class CatalogViewModel : ViewModel() {
     }
 
     var snackbarMessage by mutableStateOf<String?>(null)
-        private set
+        internal set
 
     fun resetSnackbarMessage() {
         snackbarMessage = null
@@ -78,6 +78,19 @@ class CatalogViewModel : ViewModel() {
                 snackbarMessage = "❌ Error al eliminar el producto"
                 lastAction = { removeProduct(id) }
             }
+        }
+    }
+
+    fun clearCart() {
+        _cartItems.clear()
+        snackbarMessage = "🧹 Carrito vaciado"
+    }
+
+    fun removeFromCartById(productId: Int) {
+        val index = _cartItems.indexOfFirst { it.id == productId }
+        if (index >= 0) {
+            _cartItems.removeAt(index)
+            snackbarMessage = "↩️ Producto removido del carrito"
         }
     }
 }

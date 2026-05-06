@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -33,6 +34,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.apirest.model.Product
 import com.example.apirest.ui.theme.*
+import com.example.apirest.utils.NotificationAction
+import com.example.apirest.utils.NotificationActionBus
+import com.example.apirest.utils.NotificationHelper
 import com.example.apirest.viewmodel.CatalogState
 import com.example.apirest.viewmodel.CatalogViewModel
 
@@ -46,6 +50,26 @@ fun CatalogScreen(viewModel: CatalogViewModel = viewModel()) {
     val state = viewModel.state
     val snackbarHostState = remember { SnackbarHostState() }
     val message = viewModel.snackbarMessage
+    val context = LocalContext.current
+
+    // ── Escuchar acciones desde las notificaciones ──
+    LaunchedEffect(Unit) {
+        NotificationActionBus.actions.collect { action ->
+            when (action) {
+                is NotificationAction.ViewCart -> showCart = true
+                is NotificationAction.BuyNow -> showCart = true
+                is NotificationAction.UndoAddToCart -> {
+                    viewModel.removeFromCartById(action.productId)
+                }
+                is NotificationAction.ClearCart -> {
+                    viewModel.clearCart()
+                }
+                is NotificationAction.UndoDelete -> {
+                    viewModel.loadProducts()
+                }
+            }
+        }
+    }
 
     LaunchedEffect(message) {
         message?.let { text ->
@@ -99,6 +123,7 @@ private fun ShopCatalogContent(
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var searchActive by remember { mutableStateOf(false) }
+    val context = LocalContext.current
 
     Scaffold(
         containerColor = Background,
@@ -117,7 +142,21 @@ private fun ShopCatalogContent(
         topBar = {
             ShopTopBar(
                 cartCount    = viewModel.cartItems.size,
-                onCartClick  = onCartClick
+                onCartClick  = onCartClick,
+                onReminderClick = {
+                    // TIPO 3: Recordatorio del carrito
+                    val items = viewModel.cartItems
+                    if (items.isNotEmpty()) {
+                        val total = items.sumOf { it.price }
+                        NotificationHelper.showCartReminderNotification(
+                            context   = context,
+                            itemCount = items.size,
+                            total     = total
+                        )
+                    } else {
+                        viewModel.snackbarMessage = "🔔 Tu carrito está vacío, agrega productos primero"
+                    }
+                }
             )
         }
     ) { paddingValues ->
@@ -156,7 +195,7 @@ private fun ShopCatalogContent(
 // ─────────────────────────────────────────────────
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ShopTopBar(cartCount: Int, onCartClick: () -> Unit) {
+private fun ShopTopBar(cartCount: Int, onCartClick: () -> Unit, onReminderClick: () -> Unit) {
     // Gradiente superior decorativo
     Box(
         modifier = Modifier
@@ -196,6 +235,26 @@ private fun ShopTopBar(cartCount: Int, onCartClick: () -> Unit) {
                     letterSpacing = 2.sp
                 )
             }
+
+            // Botón recordatorio (campana) — lanza notificación Tipo 3
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(SurfaceCard)
+                    .border(1.dp, Divider, RoundedCornerShape(14.dp))
+                    .clickable(onClick = onReminderClick),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector        = Icons.Outlined.Notifications,
+                    contentDescription = "Enviar recordatorio",
+                    tint               = AccentGlow,
+                    modifier           = Modifier.size(22.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(10.dp))
 
             // Botón carrito con badge
             BadgedBox(
@@ -286,10 +345,27 @@ private fun ProductGrid(
 
         // Tarjetas de productos
         items(products, key = { it.id }) { product ->
+            val context = LocalContext.current
             ProductCard(
                 product  = product,
-                onAdd    = { viewModel.addToCart(product) },
-                onDelete = { viewModel.removeProduct(product.id) }
+                onAdd    = {
+                    viewModel.addToCart(product)
+                    // TIPO 1: Notificación de producto agregado al carrito
+                    NotificationHelper.showAddedToCartNotification(
+                        context      = context,
+                        productId    = product.id,
+                        productTitle = product.title
+                    )
+                },
+                onDelete = {
+                    viewModel.removeProduct(product.id)
+                    // TIPO 2: Notificación de producto eliminado
+                    NotificationHelper.showProductDeletedNotification(
+                        context      = context,
+                        productId    = product.id,
+                        productTitle = product.title
+                    )
+                }
             )
         }
     }
