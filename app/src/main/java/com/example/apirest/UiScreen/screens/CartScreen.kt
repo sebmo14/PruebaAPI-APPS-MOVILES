@@ -1,10 +1,6 @@
 package com.example.apirest.UiScreen.screens
 
 import androidx.compose.animation.*
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -17,391 +13,102 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.apirest.model.Product
-import com.example.apirest.ui.theme.*
 import com.example.apirest.viewmodel.CatalogViewModel
 
-// ─────────────────────────────────────────────────
-// PANTALLA DE CARRITO — diseño premium
-// ─────────────────────────────────────────────────
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CartScreen(viewModel: CatalogViewModel, onBack: () -> Unit) {
-    val cartItems = viewModel.cartItems
-    val total     = cartItems.sumOf { it.price }
+    val items = viewModel.cartItems
+    val total = items.sumOf { it.price }
 
     Scaffold(
-        containerColor = Background,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            // AppBar de carrito
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(SurfaceDark, Background)
-                        )
-                    )
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Botón volver
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(SurfaceCard)
-                            .border(1.dp, Divider, RoundedCornerShape(12.dp))
-                            .clickable(onClick = onBack),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector        = Icons.Default.ArrowBack,
-                            contentDescription = "Volver",
-                            tint               = OnBackground,
-                            modifier           = Modifier.size(20.dp)
-                        )
+            CenterAlignedTopAppBar(
+                title = {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Mi Carrito", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        if (items.isNotEmpty()) Text("${items.size} artículos", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                     }
-
-                    Spacer(modifier = Modifier.width(16.dp))
-
-                    Column {
-                        Text(
-                            text  = "Mi Carrito",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = OnBackground
-                        )
-                        Text(
-                            text  = "${cartItems.size} ${if (cartItems.size == 1) "artículo" else "artículos"}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = AccentGlow,
-                            letterSpacing = 1.sp
-                        )
-                    }
-                }
-            }
+                },
+                navigationIcon = { IconButton(onBack) { Icon(Icons.Default.ArrowBack, "Volver") } },
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+            )
         }
-    ) { padding ->
-        if (cartItems.isEmpty()) {
-            CartEmptyState(onBack = onBack, modifier = Modifier.padding(padding))
+    ) { pad ->
+        if (items.isEmpty()) {
+            EmptyCart(onBack, Modifier.padding(pad))
         } else {
-            Column(
-                modifier = Modifier
-                    .padding(padding)
-                    .fillMaxSize()
-            ) {
-                // Lista de artículos
-                LazyColumn(
-                    modifier           = Modifier.weight(1f),
-                    contentPadding     = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    itemsIndexed(cartItems, key = { _, p -> p.id.toString() + System.nanoTime() }) { index, product ->
-                        AnimatedVisibility(
-                            visible = true,
-                            enter   = fadeIn() + slideInVertically { it / 2 }
-                        ) {
-                            CartItemCard(
-                                product  = product,
-                                index    = index + 1,
-                                onRemove = { viewModel.removeFromCart(product) }
-                            )
-                        }
+            Column(Modifier.padding(pad).fillMaxSize()) {
+                LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    itemsIndexed(items, key = { _, p -> "${p.id}_${System.nanoTime()}" }) { _, product ->
+                        CartItem(product) { viewModel.removeFromCart(product) }
                     }
                 }
-
-                // Panel de pago
-                CheckoutPanel(total = total)
+                Checkout(total)
             }
         }
     }
 }
 
-// ─────────────────────────────────────────────────
-// TARJETA DE ARTÍCULO EN CARRITO
-// ─────────────────────────────────────────────────
 @Composable
-private fun CartItemCard(product: Product, index: Int, onRemove: () -> Unit) {
-    var dismissed by remember { mutableStateOf(false) }
-
-    AnimatedVisibility(
-        visible     = !dismissed,
-        exit        = shrinkVertically(spring()) + fadeOut()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(SurfaceCard)
-                .border(1.dp, Divider, RoundedCornerShape(18.dp))
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Index badge
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(AccentViolet.copy(alpha = 0.15f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text  = index.toString(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = AccentGlow
-                )
-            }
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            // Imagen
-            Box(
-                modifier = Modifier
-                    .size(72.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(SurfaceElevated)
-            ) {
-                AsyncImage(
-                    model              = product.image,
-                    contentDescription = product.title,
-                    contentScale       = ContentScale.Fit,
-                    modifier           = Modifier
-                        .fillMaxSize()
-                        .padding(8.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            // Info
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text     = product.title,
-                    style    = MaterialTheme.typography.titleMedium,
-                    color    = OnBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text  = product.category.replaceFirstChar { it.uppercase() },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = OnSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text  = "$${"%.2f".format(product.price)}",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        brush = Brush.horizontalGradient(listOf(PriceGreen, AccentGlow))
-                    ),
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            // Botón eliminar
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Error.copy(alpha = 0.12f))
-                    .clickable {
-                        dismissed = true
-                        onRemove()
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector        = Icons.Default.Delete,
-                    contentDescription = "Eliminar del carrito",
-                    tint               = Error,
-                    modifier           = Modifier.size(18.dp)
-                )
-            }
-        }
-    }
-}
-
-// ─────────────────────────────────────────────────
-// PANEL DE CHECKOUT
-// ─────────────────────────────────────────────────
-@Composable
-private fun CheckoutPanel(total: Double) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(Background, SurfaceDark)
-                )
-            )
-            .padding(horizontal = 20.dp, vertical = 20.dp)
-    ) {
-        Column {
-            // Línea divisoria decorativa
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(Color.Transparent, AccentViolet.copy(alpha = 0.5f), Color.Transparent)
-                        )
-                    )
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Resumen de precio
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text  = "TOTAL",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = OnSurfaceVariant,
-                        letterSpacing = 2.sp
-                    )
-                    Text(
-                        text  = "$${"%.2f".format(total)}",
-                        style = MaterialTheme.typography.displayLarge.copy(
-                            brush = Brush.horizontalGradient(
-                                listOf(PriceGreen, AccentGlow)
-                            )
-                        ),
-                        fontSize = 28.sp
-                    )
+private fun CartItem(product: Product, onRemove: () -> Unit) {
+    var gone by remember { mutableStateOf(false) }
+    AnimatedVisibility(!gone, exit = shrinkVertically() + fadeOut()) {
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(0.5.dp)) {
+            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Surface(Modifier.size(72.dp), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(0.4f)) {
+                    AsyncImage(product.image, null, contentScale = ContentScale.Fit, modifier = Modifier.padding(10.dp))
                 }
-
-                // Botón finalizar
-                Button(
-                    onClick = { /* TODO: pago */ },
-                    shape   = RoundedCornerShape(18.dp),
-                    colors  = ButtonDefaults.buttonColors(
-                        containerColor = AccentViolet,
-                        contentColor   = Color.White
-                    ),
-                    contentPadding = PaddingValues(horizontal = 28.dp, vertical = 14.dp),
-                    modifier = Modifier
-                        .shadow(
-                            elevation    = 12.dp,
-                            shape        = RoundedCornerShape(18.dp),
-                            ambientColor = AccentViolet.copy(alpha = 0.5f),
-                            spotColor    = AccentViolet.copy(alpha = 0.5f)
-                        )
-                ) {
-                    Text(
-                        text  = "PAGAR",
-                        style = MaterialTheme.typography.labelLarge,
-                        letterSpacing = 2.sp
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Icon(
-                        imageVector        = Icons.Default.ArrowForward,
-                        contentDescription = null,
-                        modifier           = Modifier.size(18.dp)
-                    )
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(product.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
+                    Text(product.category, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("$${product.price}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
+                }
+                IconButton(onClick = { gone = true; onRemove() }, colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.error.copy(0.7f))) {
+                    Icon(Icons.Default.DeleteOutline, "Eliminar")
                 }
             }
         }
     }
 }
 
-// ─────────────────────────────────────────────────
-// ESTADO VACÍO DEL CARRITO
-// ─────────────────────────────────────────────────
 @Composable
-private fun CartEmptyState(onBack: () -> Unit, modifier: Modifier = Modifier) {
-    Column(
-        modifier              = modifier.fillMaxSize(),
-        horizontalAlignment   = Alignment.CenterHorizontally,
-        verticalArrangement   = Arrangement.Center
-    ) {
-        // Ícono animado
-        val infiniteTransition = rememberInfiniteTransition(label = "emptyCart")
-        val iconOffset by infiniteTransition.animateFloat(
-            initialValue  = -6f,
-            targetValue   = 6f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(1400, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "iconFloat"
-        )
-
-        Box(
-            modifier = Modifier
-                .offset(y = iconOffset.dp)
-                .size(110.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(AccentViolet.copy(alpha = 0.2f), Color.Transparent)
-                    )
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector        = Icons.Outlined.ShoppingCart,
-                contentDescription = null,
-                tint               = AccentViolet,
-                modifier           = Modifier.size(54.dp)
-            )
+private fun Checkout(total: Double) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 4.dp) {
+        Column(Modifier.padding(24.dp).navigationBarsPadding()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Total", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("$${" %.2f".format(total).trim()}", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            }
+            Spacer(Modifier.height(20.dp))
+            Button(onClick = {}, Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) {
+                Text("Proceder al pago", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.width(8.dp))
+                Icon(Icons.Default.ArrowForward, null, Modifier.size(18.dp))
+            }
         }
+    }
+}
 
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Text(
-            text  = "Carrito vacío",
-            style = MaterialTheme.typography.headlineLarge,
-            color = OnBackground
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Text(
-            text  = "Explora el catálogo y añade\ntus productos favoritos",
-            style = MaterialTheme.typography.bodyMedium,
-            color = OnSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 48.dp),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-        )
-
-        Spacer(modifier = Modifier.height(32.dp))
-
-        OutlinedButton(
-            onClick = onBack,
-            shape   = RoundedCornerShape(16.dp),
-            border  = androidx.compose.foundation.BorderStroke(1.dp, AccentViolet),
-            colors  = ButtonDefaults.outlinedButtonColors(contentColor = AccentViolet),
-            contentPadding = PaddingValues(horizontal = 28.dp, vertical = 14.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.ArrowBack,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("Ver catálogo", style = MaterialTheme.typography.labelLarge, letterSpacing = 1.sp)
+@Composable
+private fun EmptyCart(onBack: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Surface(Modifier.size(100.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer.copy(0.35f)) {
+            Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.ShoppingCart, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp)) }
         }
+        Spacer(Modifier.height(24.dp))
+        Text("Tu carrito está vacío", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        Text("Explora nuestro catálogo y encuentra algo que te guste", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp, start = 16.dp, end = 16.dp))
+        Spacer(Modifier.height(32.dp))
+        FilledTonalButton(onBack, shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(horizontal = 28.dp, vertical = 12.dp)) { Text("Ir a la tienda") }
     }
 }

@@ -1,37 +1,89 @@
 package com.example.apirest.ui.theme
 
+import android.app.Activity
+import android.os.Build
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 
-private val ShopDarkScheme = darkColorScheme(
-    primary           = AccentViolet,
-    onPrimary         = Color.White,
-    primaryContainer  = AccentVioletDim,
-    onPrimaryContainer= AccentGlow,
+private val DarkColorScheme = darkColorScheme(
+    primary = PrimaryDark,
+    onPrimary = OnPrimaryDark,
+    primaryContainer = PrimaryContainerDark,
+    onPrimaryContainer = OnPrimaryContainerDark,
+    secondary = SecondaryDark,
+    onSecondary = OnSecondaryDark,
+    secondaryContainer = SecondaryContainerDark,
+    onSecondaryContainer = OnSecondaryContainerDark,
+    background = BackgroundDark,
+    surface = SurfaceDark,
+    surfaceVariant = SurfaceElevatedDark,
+    onBackground = OnSurfaceDark,
+    onSurface = OnSurfaceDark,
+    onSurfaceVariant = OnSurfaceVariantDark,
+    error = Error,
+    errorContainer = Error.copy(alpha = 0.2f),
+    onErrorContainer = Error
+)
 
-    secondary         = AccentPink,
-    onSecondary       = Color.White,
-
-    background        = Background,
-    onBackground      = OnBackground,
-
-    surface           = SurfaceDark,
-    onSurface         = OnSurface,
-    surfaceVariant    = SurfaceCard,
-    onSurfaceVariant  = OnSurfaceVariant,
-
-    error             = Error,
-    outline           = Divider,
+private val LightColorScheme = lightColorScheme(
+    primary = PrimaryLight,
+    onPrimary = OnPrimaryLight,
+    primaryContainer = PrimaryContainerLight,
+    onPrimaryContainer = OnPrimaryContainerLight,
+    secondary = SecondaryLight,
+    onSecondary = OnSecondaryLight,
+    secondaryContainer = SecondaryContainerLight,
+    onSecondaryContainer = OnSecondaryContainerLight,
+    background = BackgroundLight,
+    surface = SurfaceLight,
+    surfaceVariant = SurfaceElevatedLight,
+    onBackground = OnSurfaceLight,
+    onSurface = OnSurfaceLight,
+    onSurfaceVariant = OnSurfaceVariantLight,
+    error = Error,
+    errorContainer = Error.copy(alpha = 0.15f),
+    onErrorContainer = Error
 )
 
 @Composable
-fun ApiRestTheme(content: @Composable () -> Unit) {
-    // Siempre oscuro — ignoramos dynamic color y preferencia del sistema
+fun ApiRestTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    dynamicColor: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    val colorScheme = when {
+        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            val context = LocalContext.current
+            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        }
+        darkTheme -> DarkColorScheme
+        else -> LightColorScheme
+    }
+
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as Activity).window
+            // Permitimos que edgeToEdge maneje la transparencia y solo ajustamos los iconos
+            val insetsController = WindowCompat.getInsetsController(window, view)
+            insetsController.isAppearanceLightStatusBars = !darkTheme
+            insetsController.isAppearanceLightNavigationBars = !darkTheme
+        }
+    }
+
     MaterialTheme(
-        colorScheme = ShopDarkScheme,
-        typography  = ShopTypography,
-        content     = content
+        colorScheme = colorScheme,
+        typography = ShopTypography,
+        content = content
     )
 }

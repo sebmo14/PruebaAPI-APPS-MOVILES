@@ -1,5 +1,6 @@
 package com.example.apirest.utils
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -10,6 +11,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.example.apirest.MainActivity
 import com.example.apirest.R
+import com.example.apirest.service.CatalogSyncService
 
 /**
  * Helper para crear y mostrar las 3 tipos de notificaciones del sistema.
@@ -35,6 +37,13 @@ object NotificationHelper {
     private const val NOTIF_ID_PRODUCT_DELETE = 1002
     private const val NOTIF_ID_CART_REMINDER = 1003
 
+    // ── Foreground Service ──────────────────────────
+    const val FOREGROUND_CHANNEL_ID = "shopx_foreground_service"
+    private const val FOREGROUND_CHANNEL_NAME = "Sincronización en segundo plano"
+    private const val FOREGROUND_CHANNEL_DESC = "Notificación persistente mientras se sincroniza el catálogo"
+    const val FOREGROUND_NOTIFICATION_ID = 2001
+    const val ACTION_STOP_SYNC = "com.example.apirest.ACTION_STOP_SYNC"
+
     // Acciones personalizadas para el BroadcastReceiver
     const val ACTION_VIEW_CART = "com.example.apirest.ACTION_VIEW_CART"
     const val ACTION_UNDO_ADD_CART = "com.example.apirest.ACTION_UNDO_ADD_CART"
@@ -58,6 +67,85 @@ object NotificationHelper {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             manager.createNotificationChannel(channel)
         }
+    }
+
+    /**
+     * Crea el canal de notificación para el Foreground Service.
+     * Usa IMPORTANCE_LOW para evitar sonido/vibración en cada actualización de progreso.
+     */
+    fun createForegroundChannel(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                FOREGROUND_CHANNEL_ID,
+                FOREGROUND_CHANNEL_NAME,
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = FOREGROUND_CHANNEL_DESC
+                setShowBadge(false)
+            }
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.createNotificationChannel(channel)
+        }
+    }
+
+    /**
+     * Construye la notificación persistente (ongoing) para el Foreground Service.
+     *
+     * - setOngoing(true): no puede descartarse deslizando.
+     * - setAutoCancel(false): no se cierra al tocarla.
+     * - setProgress(): barra de progreso dinámica.
+     * - Acción "Detener": permite al usuario parar la sincronización desde la notificación.
+     */
+    fun buildSyncNotification(
+        context: Context,
+        progress: Int,
+        statusText: String
+    ): Notification {
+        // Tap → abre la app
+        val openAppIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val openAppPending = PendingIntent.getActivity(
+            context, 400, openAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        // Botón "Detener" → envía intent al servicio
+        val stopIntent = Intent(context, CatalogSyncService::class.java).apply {
+            action = CatalogSyncService.ACTION_STOP
+        }
+        val stopPending = PendingIntent.getService(
+            context, 401, stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val isComplete = progress >= 100
+
+        return NotificationCompat.Builder(context, FOREGROUND_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_sync_notification)
+            .setContentTitle(if (isComplete) "✅ Sincronización completa" else "🔄 Sincronizando catálogo…")
+            .setContentText(statusText)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(
+                if (isComplete) "El catálogo se ha sincronizado correctamente."
+                else "$statusText ($progress%)"
+            ))
+            .setSubText(if (isComplete) null else "$progress%")
+            .setProgress(100, progress, false)
+            .setOngoing(!isComplete)          // Persistente mientras se ejecuta
+            .setAutoCancel(false)
+            .setOnlyAlertOnce(true)            // No emitir sonido en cada actualización
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setContentIntent(openAppPending)
+            .apply {
+                if (!isComplete) {
+                    addAction(
+                        R.drawable.ic_delete_notification,
+                        "Detener",
+                        stopPending
+                    )
+                }
+            }
+            .build()
     }
 
     // ─────────────────────────────────────────────────

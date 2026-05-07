@@ -1,5 +1,6 @@
 package com.example.apirest.viewmodel
 
+import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -9,6 +10,9 @@ import androidx.lifecycle.viewModelScope
 import com.example.apirest.data.network.RetrofitClient
 import com.example.apirest.data.repository.ProductRepository
 import com.example.apirest.model.Product
+import com.example.apirest.service.CatalogSyncService
+import com.example.apirest.service.SyncState
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 sealed interface CatalogState {
@@ -33,6 +37,21 @@ class CatalogViewModel : ViewModel() {
     // Carrito de compras
     private val _cartItems = mutableStateListOf<Product>()
     val cartItems: List<Product> get() = _cartItems
+
+    // ── Estado de sincronización (Foreground Service) ──
+    val syncState: StateFlow<SyncState> = CatalogSyncService.syncState
+
+    /** Inicia la sincronización del catálogo en segundo plano. */
+    fun startSync(context: Context) {
+        CatalogSyncService.start(context)
+        snackbarMessage = "🔄 Sincronización iniciada…"
+    }
+
+    /** Detiene la sincronización del catálogo. */
+    fun stopSync(context: Context) {
+        CatalogSyncService.stop(context)
+        snackbarMessage = "⏹️ Sincronización detenida"
+    }
 
     init {
         loadProducts()

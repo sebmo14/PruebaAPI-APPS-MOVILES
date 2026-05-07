@@ -2,39 +2,74 @@ package com.example.apirest.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// === PALETA PRINCIPAL ===
-// Fondo oscuro profundo
-val Background       = Color(0xFF0D0D12)
-val SurfaceDark      = Color(0xFF16161F)
-val SurfaceCard      = Color(0xFF1E1E2A)
-val SurfaceElevated  = Color(0xFF252535)
+// ═══════════════════════════════════════════════════
+// PALETA ELEGANTE — Tonos cálidos neutros + sage
+// Inspirada en diseño minimalista escandinavo
+// ═══════════════════════════════════════════════════
 
-// Acento violeta / índigo vibrante
-val AccentViolet     = Color(0xFF7C5CFC)
-val AccentVioletDim  = Color(0xFF5A3EBB)
-val AccentGlow       = Color(0xFFAA88FF)
+// ── Dark Theme ──────────────────────────────────
+val BackgroundDark       = Color(0xFF111215)
+val SurfaceDark          = Color(0xFF1A1B20)
+val SurfaceCardDark      = Color(0xFF22232A)
+val SurfaceElevatedDark  = Color(0xFF2A2B33)
 
-// Acento secundario — rosa-magenta
-val AccentPink       = Color(0xFFE040FB)
+val PrimaryDark          = Color(0xFF8FB5A3)   // Sage suave
+val OnPrimaryDark        = Color(0xFF0F1E17)
+val PrimaryContainerDark = Color(0xFF2A3D33)
+val OnPrimaryContainerDark = Color(0xFFC4DDD2)
 
-// Texto
-val OnBackground     = Color(0xFFF0EFF9)
-val OnSurface        = Color(0xFFC9C7DC)
-val OnSurfaceVariant = Color(0xFF7A7890)
+val SecondaryDark        = Color(0xFFC4A882)   // Arena cálida
+val OnSecondaryDark      = Color(0xFF1E1508)
+val SecondaryContainerDark = Color(0xFF3D3526)
+val OnSecondaryContainerDark = Color(0xFFE8D5B8)
 
-// Utilidades
-val Divider          = Color(0xFF2C2C3E)
-val Success          = Color(0xFF4CAF50)
-val Error            = Color(0xFFFF5252)
-val PriceGreen       = Color(0xFF64FFDA)
+val OnSurfaceDark        = Color(0xFFE8E6E1)
+val OnSurfaceVariantDark = Color(0xFF8A877F)
 
-// Badge
-val BadgeRed         = Color(0xFFFF4F7B)
+// ── Light Theme ─────────────────────────────────
+val BackgroundLight      = Color(0xFFF8F7F4)
+val SurfaceLight         = Color(0xFFFFFFFF)
+val SurfaceCardLight     = Color(0xFFF2F1ED)
+val SurfaceElevatedLight = Color(0xFFECEBE6)
 
-// ------ Aliases para compatibilidad con Material3 ------
-val Purple80         = AccentGlow
-val PurpleGrey80     = Color(0xFF9E9BB5)
-val Pink80           = Color(0xFFEFB8C8)
-val Purple40         = AccentViolet
-val PurpleGrey40     = Color(0xFF625b71)
-val Pink40           = Color(0xFF7D5260)
+val PrimaryLight         = Color(0xFF5E8A74)   // Sage medio
+val OnPrimaryLight       = Color(0xFFFFFFFF)
+val PrimaryContainerLight = Color(0xFFD4EDE0)
+val OnPrimaryContainerLight = Color(0xFF1B3A2A)
+
+val SecondaryLight       = Color(0xFF9C7E54)   // Caramelo suave
+val OnSecondaryLight     = Color(0xFFFFFFFF)
+val SecondaryContainerLight = Color(0xFFF0E0C8)
+val OnSecondaryContainerLight = Color(0xFF3A2E1C)
+
+val OnSurfaceLight       = Color(0xFF1C1B18)
+val OnSurfaceVariantLight = Color(0xFF6D6B65)
+
+// ── Compartidos ─────────────────────────────────
+val Success              = Color(0xFF6BAF7E)
+val Error                = Color(0xFFD4564E)
+val PriceTag             = Color(0xFF5E8A74)   // Mismo sage del primary
+val DividerColor         = Color(0xFF2E2F36)
+
+// ── Aliases de compatibilidad Material3 ─────────
+val Purple80             = PrimaryDark
+val PurpleGrey80         = Color(0xFF9E9BB5)
+val Pink80               = SecondaryDark
+val Purple40             = PrimaryLight
+val PurpleGrey40         = Color(0xFF625b71)
+val Pink40               = SecondaryLight
+
+// ── Legacy aliases (para que el código existente compile) ──
+val Background           = BackgroundDark
+val SurfaceCard          = SurfaceCardDark
+val SurfaceElevated      = SurfaceElevatedDark
+val AccentViolet         = PrimaryDark
+val AccentVioletDim      = PrimaryContainerDark
+val AccentGlow           = Color(0xFFB8D4C6)
+val AccentPink           = SecondaryDark
+val OnBackground         = OnSurfaceDark
+val OnSurface            = OnSurfaceDark
+val OnSurfaceVariant     = OnSurfaceVariantDark
+val Divider              = DividerColor
+val PriceGreen           = PriceTag
+val BadgeRed             = Error

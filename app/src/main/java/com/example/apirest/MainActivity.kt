@@ -6,16 +6,13 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
 import com.example.apirest.UiScreen.screens.CatalogScreen
 import com.example.apirest.ui.theme.ApiRestTheme
-import com.example.apirest.ui.theme.Background
 import com.example.apirest.utils.NotificationAction
 import com.example.apirest.utils.NotificationActionBus
 import com.example.apirest.utils.NotificationHelper
@@ -25,31 +22,20 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var catalogViewModel: CatalogViewModel
 
-    // Lanzador para solicitar permiso de notificaciones (Android 13+)
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { /* No necesitamos hacer nada especial si lo deniega; simplemente no se envían */ }
+    ) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
 
-        // Crear el canal de notificaciones (seguro llamar múltiples veces)
         NotificationHelper.createNotificationChannel(this)
-
-        // Solicitar permiso de notificaciones en Android 13+
+        NotificationHelper.createForegroundChannel(this)
         requestNotificationPermission()
 
-        // Obtener el ViewModel para poder reaccionar a acciones de notificaciones
         catalogViewModel = ViewModelProvider(this)[CatalogViewModel::class.java]
-
-        // Procesar intent inicial (por si la app se abrió desde una notificación)
         handleNotificationIntent(intent)
-
-        // Hacem que status bar y nav bar sean transparentes sobre nuestro fondo oscuro
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Background.toArgb()),
-            navigationBarStyle = SystemBarStyle.dark(Background.toArgb())
-        )
 
         setContent {
             ApiRestTheme {
@@ -58,15 +44,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // Se llama cuando la actividad ya existe y llega un nuevo Intent (launchMode=singleTop)
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleNotificationIntent(intent)
     }
 
-    /**
-     * Procesa las acciones que llegan desde los botones de las notificaciones.
-     */
     private fun handleNotificationIntent(intent: Intent?) {
         when (intent?.action) {
             NotificationHelper.ACTION_VIEW_CART -> {
@@ -84,7 +66,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        // Limpiar la acción para que no se procese de nuevo al rotar la pantalla
         intent?.action = null
     }
 
